@@ -6,8 +6,10 @@ interface User {
   id?: number;
   name: string;
   email: string;
-  createdAt?: Date;
+  createdAt?: Date | string;
 }
+
+type ToastType = 'success' | 'error' | 'warning' | 'info';
 
 @Component({
   selector: 'app-sena',
@@ -21,15 +23,22 @@ export class SenaComponent implements OnInit {
   paginatedUsers: User[] = [];
   newUser: User = { name: '', email: '' };
   editingUser: User | null = null;
-  
+
+  // controla si el formulario está visible
+  showForm: boolean = false;
+
+  // Toasts
+  notifications: { id: number; message: string; type: ToastType }[] = [];
+  private nextToastId = 1;
+
   // Paginación
   currentPage: number = 1;
   pageSize: number = 10;
-  
+
   // Búsqueda y filtros
   searchTerm: string = '';
   currentFilter: string = 'all';
-  
+
   apiUrl = environment.apiUrl;
 
   constructor(private http: HttpClient) { }
@@ -39,16 +48,14 @@ export class SenaComponent implements OnInit {
   }
 
   // ==================== API CALLS ====================
-  
   getUsers() {
     this.http.get<User[]>(`${this.apiUrl}/users/`).subscribe({
       next: (data) => {
-        this.users = data;
+        this.users = data || [];
         this.filterUsers();
       },
       error: (err) => {
-        console.error('Error cargando usuarios:', err.message);
-        console.log('Estado HTTP:', err.status);
+        console.error('Error cargando usuarios:', err);
         this.showNotification('Error al cargar usuarios', 'error');
       }
     });
@@ -68,13 +75,15 @@ export class SenaComponent implements OnInit {
     if (this.editingUser) {
       // Actualizar usuario existente
       this.http.put<User>(`${this.apiUrl}/users/${this.editingUser.id}`, this.newUser).subscribe({
-        next: () => {
+        next: (updated) => {
           this.showNotification('Usuario actualizado exitosamente', 'success');
-          this.cancelEdit();
+          this.editingUser = null;
+          this.newUser = { name: '', email: '' };
+          this.showForm = false;
           this.getUsers();
         },
         error: (err) => {
-          console.error('Error al actualizar usuario:', err.message);
+          console.error('Error al actualizar usuario:', err);
           this.showNotification('Error al actualizar usuario', 'error');
         }
       });
@@ -83,12 +92,14 @@ export class SenaComponent implements OnInit {
       this.http.post<User>(`${this.apiUrl}/users/`, this.newUser).subscribe({
         next: (user) => {
           this.showNotification('Usuario agregado exitosamente', 'success');
-          this.users.push(user);
+          // push al arreglo local y re-filtrar/paginar
+          this.users.unshift(user);
           this.newUser = { name: '', email: '' };
+          this.showForm = false; // cerramos el formulario tras crear
           this.filterUsers();
         },
         error: (err) => {
-          console.error('Error al crear usuario:', err.message);
+          console.error('Error al crear usuario:', err);
           this.showNotification('Error al crear usuario', 'error');
         }
       });
@@ -97,7 +108,7 @@ export class SenaComponent implements OnInit {
 
   deleteUser(id?: number) {
     if (!id) return;
-    
+
     if (confirm('¿Estás seguro de que deseas eliminar este usuario? Esta acción no se puede deshacer.')) {
       this.http.delete(`${this.apiUrl}/users/${id}`).subscribe({
         next: () => {
@@ -105,30 +116,52 @@ export class SenaComponent implements OnInit {
           this.getUsers();
         },
         error: (err) => {
-          console.error('Error al eliminar usuario:', err.message);
+          console.error('Error al eliminar usuario:', err);
           this.showNotification('Error al eliminar usuario', 'error');
         }
       });
     }
   }
 
-  // ==================== FORMULARIO ====================
+  // ==================== FORMULARIO Y TOGGLE ====================
+  toggleForm() {
+    // si estamos editando, no permitimos cerrar sin cancelar edición
+    if (this.editingUser && this.showForm) {
+      // dejar que el usuario cierre si quiere: pero lo dejamos simple
+      this.cancelEdit();
+      this.showForm = false;
+      return;
+    }
+    this.showForm = !this.showForm;
+    if (!this.showForm) {
+      this.resetLocalForm();
+    }
+  }
 
   editUser(user: User) {
     this.editingUser = user;
     this.newUser = { ...user };
-    this.scrollToForm();
+    this.showForm = true; // abrir formulario al editar
+    // scroll al formulario
+    setTimeout(() => this.scrollToForm(), 100);
   }
 
   cancelEdit() {
     this.editingUser = null;
-    this.newUser = { name: '', email: '' };
+    this.resetLocalForm();
+    this.showForm = false;
   }
 
   resetForm(form: any) {
-    form.resetForm();
-    this.newUser = { name: '', email: '' };
+    if (form && typeof form.resetForm === 'function') {
+      form.resetForm();
+    }
+    this.resetLocalForm();
     this.editingUser = null;
+  }
+
+  private resetLocalForm() {
+    this.newUser = { name: '', email: '' };
   }
 
   scrollToForm() {
@@ -137,21 +170,20 @@ export class SenaComponent implements OnInit {
       if (formCard) {
         formCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
-    }, 100);
+    }, 120);
   }
 
   // ==================== BÚSQUEDA Y FILTROS ====================
-
   filterUsers() {
     let filtered = [...this.users];
 
     // Aplicar búsqueda
     if (this.searchTerm) {
       const term = this.searchTerm.toLowerCase();
-      filtered = filtered.filter(user => 
-        user.name.toLowerCase().includes(term) ||
-        user.email.toLowerCase().includes(term) ||
-        user.id?.toString().includes(term)
+      filtered = filtered.filter(user =>
+        (user.name || '').toLowerCase().includes(term) ||
+        (user.email || '').toLowerCase().includes(term) ||
+        (user.id !== undefined && user.id !== null && user.id.toString().includes(term))
       );
     }
 
@@ -161,7 +193,7 @@ export class SenaComponent implements OnInit {
         filtered.sort((a, b) => (b.id || 0) - (a.id || 0));
         break;
       case 'az':
-        filtered.sort((a, b) => a.name.localeCompare(b.name));
+        filtered.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
         break;
       default:
         // 'all' - orden original
@@ -179,7 +211,6 @@ export class SenaComponent implements OnInit {
   }
 
   // ==================== PAGINACIÓN ====================
-
   updatePaginatedUsers() {
     const startIndex = (this.currentPage - 1) * this.pageSize;
     const endIndex = startIndex + this.pageSize;
@@ -187,7 +218,7 @@ export class SenaComponent implements OnInit {
   }
 
   getTotalPages(): number {
-    return Math.ceil(this.filteredUsers.length / this.pageSize);
+    return Math.max(1, Math.ceil(this.filteredUsers.length / this.pageSize));
   }
 
   getPageNumbers(): number[] {
@@ -196,9 +227,7 @@ export class SenaComponent implements OnInit {
     const maxVisible = 5;
 
     if (totalPages <= maxVisible) {
-      for (let i = 1; i <= totalPages; i++) {
-        pages.push(i);
-      }
+      for (let i = 1; i <= totalPages; i++) pages.push(i);
     } else {
       if (this.currentPage <= 3) {
         for (let i = 1; i <= 4; i++) pages.push(i);
@@ -254,7 +283,6 @@ export class SenaComponent implements OnInit {
   }
 
   // ==================== UTILIDADES ====================
-
   getInitials(name: string): string {
     if (!name) return '??';
     const words = name.trim().split(' ');
@@ -270,102 +298,74 @@ export class SenaComponent implements OnInit {
   }
 
   getNewUsersThisMonth(): number {
-    // Esta es una función de ejemplo. 
-    // En producción, deberías obtener esta información del backend
     const now = new Date();
     const currentMonth = now.getMonth();
     const currentYear = now.getFullYear();
-    
+
     return this.users.filter(user => {
       if (!user.createdAt) return false;
       const createdDate = new Date(user.createdAt);
-      return createdDate.getMonth() === currentMonth && 
-             createdDate.getFullYear() === currentYear;
+      return createdDate.getMonth() === currentMonth &&
+        createdDate.getFullYear() === currentYear;
     }).length;
   }
 
-  showNotification(message: string, type: 'success' | 'error' | 'warning' | 'info') {
-    // Implementación simple con alert
-    // En producción, deberías usar un servicio de notificaciones más sofisticado
-    // como Angular Material Snackbar, NGX-Toastr, etc.
-    
-    const icons = {
-      success: '✓',
-      error: '✗',
-      warning: '⚠',
-      info: 'ℹ'
-    };
-    
-    alert(`${icons[type]} ${message}`);
-    
-    // Alternativa: podrías crear un componente de notificación personalizado
-    // o usar console con colores para desarrollo
-    const styles = {
-      success: 'color: #28a745; font-weight: bold;',
-      error: 'color: #dc3545; font-weight: bold;',
-      warning: 'color: #ffc107; font-weight: bold;',
-      info: 'color: #17a2b8; font-weight: bold;'
-    };
-    
-    console.log(`%c${message}`, styles[type]);
+  // ==================== NOTIFICACIONES (TOASTS) ====================
+  showNotification(message: string, type: ToastType = 'info', timeout = 3500) {
+    const id = this.nextToastId++;
+    this.notifications.unshift({ id, message, type });
+
+    setTimeout(() => this.removeNotification(id), timeout);
   }
 
-  // ==================== MÉTODOS ADICIONALES ====================
+  removeNotification(id: number) {
+    this.notifications = this.notifications.filter(n => n.id !== id);
+  }
 
+  // ==================== FUNCIONES EXTRA (export, print, bulk...) ====================
   exportToCSV() {
-    // Implementación para exportar a CSV
     const headers = ['ID', 'Nombre', 'Email'];
     const rows = this.filteredUsers.map(user => [
-      user.id,
-      user.name,
-      user.email
+      user.id ?? '', user.name ?? '', user.email ?? ''
     ]);
-    
+
     let csvContent = headers.join(',') + '\n';
     rows.forEach(row => {
       csvContent += row.join(',') + '\n';
     });
-    
+
     const blob = new Blob([csvContent], { type: 'text/csv' });
     const url = window.URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
     link.download = `usuarios_sena_${new Date().getTime()}.csv`;
     link.click();
-    
+
     this.showNotification('Archivo CSV exportado exitosamente', 'success');
   }
 
   printTable() {
-    // Implementación simple para imprimir
     window.print();
   }
 
-  // Método para refrescar la lista
   refreshUsers() {
     this.showNotification('Actualizando lista de usuarios...', 'info');
     this.getUsers();
   }
 
-  // Método para seleccionar todos los usuarios (checkbox)
   selectAll(event: any) {
-    // Implementación para checkbox de selección múltiple
-    const checkboxes = document.querySelectorAll('.modern-table tbody .checkbox');
-    checkboxes.forEach((checkbox: any) => {
-      checkbox.checked = event.target.checked;
-    });
+    const checkboxes = document.querySelectorAll('.modern-table tbody .checkbox') as NodeListOf<HTMLInputElement>;
+    checkboxes.forEach((checkbox) => checkbox.checked = event.target.checked);
   }
 
-  // Método para acciones masivas
   bulkDelete() {
     const selectedCheckboxes = document.querySelectorAll('.modern-table tbody .checkbox:checked');
     if (selectedCheckboxes.length === 0) {
       this.showNotification('No hay usuarios seleccionados', 'warning');
       return;
     }
-    
+
     if (confirm(`¿Deseas eliminar ${selectedCheckboxes.length} usuario(s)?`)) {
-      // Implementar lógica de eliminación masiva
       this.showNotification('Funcionalidad en desarrollo', 'info');
     }
   }

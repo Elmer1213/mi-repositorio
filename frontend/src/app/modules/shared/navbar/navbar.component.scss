@@ -1,32 +1,139 @@
+/* =========================
+   PALETA (MISMA DEL DASHBOARD)
+   ========================= */
+$primary: #0b3d91;
+$primary-light: #2a63c4;
+$secondary: #1f2933;
+$accent: #00bcd4;
+$text-light: #7b8794;
+$card-bg: #ffffff;
+
+$shadow-sm: 0 4px 10px rgba(4, 20, 44, 0.06);
+$shadow-md: 0 8px 20px rgba(4, 20, 44, 0.12);
+
+/* =========================
+   NAVBAR GENERAL
+   ========================= */
 .navbar {
+  width: 100%;
+  background: linear-gradient(90deg, $primary 0%, $primary-light 100%);
+  padding: 14px 34px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 1rem 2rem;
-  background: #064e3b; // verde
-  color: white;
+  color: #fff;
+  font-family: 'Poppins', sans-serif;
+  box-shadow: $shadow-sm;
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  backdrop-filter: blur(4px);
+}
 
-  .nav-links {
-    display: flex;
-    gap: 1.5rem;
+/* =========================
+   BRAND / LOGO
+   ========================= */
+.brand {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-shadow: 0 3px 6px rgba(0,0,0,0.15);
+  cursor: pointer;
+  transition: transform .2s ease;
 
+  &:hover {
+    transform: translateY(-2px);
+  }
+}
+
+/* =========================
+   NAV LINKS
+   ========================= */
+.nav-links {
+  display: flex;
+  list-style: none;
+  gap: 28px;
+  margin: 0;
+  padding: 0;
+
+  li {
     a {
-      color: white;
+      color: #fff;
       text-decoration: none;
-      font-weight: 500;
+      font-weight: 600;
+      font-size: 15px;
+      position: relative;
+      padding-bottom: 4px;
+      transition: color .2s ease;
 
-      &.active {
-        border-bottom: 3px solid #10b981;
+      &:hover {
+        color: $accent;
+      }
+
+      /* Línea animada debajo del link */
+      &::after {
+        content: "";
+        width: 0%;
+        height: 3px;
+        background: $accent;
+        position: absolute;
+        left: 0;
+        bottom: 0;
+        border-radius: 6px;
+        transition: width .25s ease;
+      }
+
+      &:hover::after,
+      &.active::after {
+        width: 100%;
       }
     }
   }
+}
 
-  .admin-btn {
-    background: #0d9488;
-    padding: .5rem 1rem;
-    border: none;
-    border-radius: 8px;
-    color: white;
-    cursor: pointer;
+/* =========================
+   ADMIN BUTTON
+   ========================= */
+.admin-btn {
+  background: #fff;
+  color: $primary;
+  padding: 8px 18px;
+  border-radius: 12px;
+  font-weight: 700;
+  border: none;
+  cursor: pointer;
+  transition: transform .25s ease, box-shadow .25s ease;
+  box-shadow: $shadow-sm;
+
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  &:hover {
+    transform: translateY(-3px);
+    box-shadow: $shadow-md;
+    background: $accent;
+    color: #fff;
   }
 }
+
+/* =========================
+   RESPONSIVE
+   ========================= */
+@media (max-width: 900px) {
+  .navbar {
+    flex-direction: column;
+    gap: 12px;
+    padding: 18px;
+  }
+
+  .nav-links {
+    gap: 18px;
+  }
+
+  .admin-btn {
+    width: 100%;
+    text-align: center;
+  }
+}
+

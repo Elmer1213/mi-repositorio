@@ -14,7 +14,7 @@
   <main class="main-content">
     <!-- BARRA DE ESTADÍSTICAS -->
     <div class="stats-bar">
-      <div class="stat-card">
+      <div class="stat-card" title="Total usuarios">
         <div class="stat-icon">
           <i class="fas fa-users"></i>
         </div>
@@ -23,7 +23,7 @@
           <p>Total Usuarios</p>
         </div>
       </div>
-      <div class="stat-card">
+      <div class="stat-card" title="Usuarios activos">
         <div class="stat-icon active">
           <i class="fas fa-user-check"></i>
         </div>
@@ -32,7 +32,7 @@
           <p>Activos</p>
         </div>
       </div>
-      <div class="stat-card">
+      <div class="stat-card" title="Usuarios pendientes">
         <div class="stat-icon pending">
           <i class="fas fa-user-clock"></i>
         </div>
@@ -41,7 +41,7 @@
           <p>Pendientes</p>
         </div>
       </div>
-      <div class="stat-card">
+      <div class="stat-card" title="Nuevos este mes">
         <div class="stat-icon new">
           <i class="fas fa-user-plus"></i>
         </div>
@@ -52,8 +52,16 @@
       </div>
     </div>
 
-    <!-- SECCIÓN DE FORMULARIO -->
-    <div class="card form-card" [class.editing]="editingUser">
+    <!-- BOTÓN PARA MOSTRAR/OCULTAR FORMULARIO -->
+    <div class="form-toggle">
+      <button class="btn btn-primary" (click)="toggleForm()">
+        <i class="fas" [ngClass]="showForm || editingUser ? 'fa-chevron-up' : 'fa-plus-circle'"></i>
+        {{ showForm || editingUser ? (editingUser ? 'Cerrar formulario' : 'Cerrar') : 'Agregar Usuario' }}
+      </button>
+    </div>
+
+    <!-- SECCIÓN DE FORMULARIO (se muestra sólo si showForm OR editingUser) -->
+    <div *ngIf="showForm || editingUser" class="card form-card" [class.editing]="editingUser">
       <div class="card-header">
         <h2>
           <i class="fas" [ngClass]="editingUser ? 'fa-user-edit' : 'fa-user-plus'"></i>
@@ -63,7 +71,7 @@
           <i class="fas fa-times"></i>
         </button>
       </div>
-      
+
       <form (ngSubmit)="saveUser()" #userForm="ngForm" class="modern-form">
         <div class="form-row">
           <div class="form-group">
@@ -116,7 +124,7 @@
             <i class="fas" [ngClass]="editingUser ? 'fa-save' : 'fa-plus-circle'"></i>
             {{ editingUser ? 'Guardar Cambios' : 'Agregar Usuario' }}
           </button>
-          
+
           <button
             *ngIf="editingUser"
             type="button"
@@ -156,13 +164,13 @@
               (ngModelChange)="filterUsers()"
             />
           </div>
-          <button class="btn btn-icon" title="Exportar">
+          <button class="btn btn-icon" title="Exportar" (click)="exportToCSV()">
             <i class="fas fa-download"></i>
           </button>
-          <button class="btn btn-icon" title="Imprimir">
+          <button class="btn btn-icon" title="Imprimir" (click)="printTable()">
             <i class="fas fa-print"></i>
           </button>
-          <button class="btn btn-icon" title="Actualizar" (click)="getUsers()">
+          <button class="btn btn-icon" title="Actualizar" (click)="refreshUsers()">
             <i class="fas fa-sync-alt"></i>
           </button>
         </div>
@@ -190,7 +198,7 @@
           <thead>
             <tr>
               <th width="80">
-                <input type="checkbox" class="checkbox" />
+                <input type="checkbox" class="checkbox" (change)="selectAll($event)" />
               </th>
               <th width="80">ID</th>
               <th>
@@ -269,7 +277,7 @@
         <div class="pagination-info">
           Mostrando {{ getStartIndex() + 1 }} - {{ getEndIndex() }} de {{ filteredUsers.length }} usuarios
         </div>
-        
+
         <div class="pagination">
           <button
             class="pagination-btn"
@@ -285,7 +293,7 @@
           >
             <i class="fas fa-angle-left"></i>
           </button>
-          
+
           <button
             *ngFor="let page of getPageNumbers()"
             class="pagination-btn"
@@ -294,7 +302,7 @@
           >
             {{ page }}
           </button>
-          
+
           <button
             class="pagination-btn"
             [disabled]="currentPage === getTotalPages()"
@@ -330,12 +338,27 @@
           </div>
           <h3>No hay usuarios registrados</h3>
           <p>Comienza agregando tu primer usuario usando el formulario de arriba.</p>
-          <button class="btn btn-primary" (click)="scrollToForm()">
+          <button class="btn btn-primary" (click)="toggleForm()">
             <i class="fas fa-plus-circle"></i>
             Agregar Usuario
           </button>
         </div>
       </ng-template>
+    </div>
+
+    <!-- TOASTS / NOTIFICACIONES -->
+    <div class="toast-container">
+      <div *ngFor="let t of notifications" class="toast" [ngClass]="t.type" (click)="removeNotification(t.id)">
+        <div class="toast-icon">
+          <i class="fas" [ngClass]="{
+            'fa-check-circle': t.type === 'success',
+            'fa-exclamation-circle': t.type === 'error' || t.type === 'warning',
+            'fa-info-circle': t.type === 'info'
+          }"></i>
+        </div>
+        <div class="toast-message">{{ t.message }}</div>
+        <div class="toast-close"><i class="fas fa-times"></i></div>
+      </div>
     </div>
   </main>
 
